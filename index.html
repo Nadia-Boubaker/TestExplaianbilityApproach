@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>ExplainGraph</title>
+    <!-- External libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css" rel="stylesheet" />
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://code.jquery.com/jquery-3.4.1.min.js"></script>
+    <!-- App styles -->
+    <link href="styles.css" rel="stylesheet" />
+</head>
+
+<body>
+    <!-- Conteneur principal à 3 colonnes -->
+    <div class="extracted-style-1" id="main-layout">
+        <!-- Barre de navigation -->
+        <div class="extracted-style-2" id="nav-bar">
+            <div>
+                <h1>ExplainGraph </h1>
+            </div>
+            <div class="extracted-style-3"><img alt="Description de l'image" height="50" src="./liris.png" /></div>
+            <div class="extracted-style-4">
+                <a href="https://liris.cnrs.fr/equipe/tweak">About</a>
+            </div>
+        </div>
+    <!-- Participant Information Window -->
+    <div id="login-overlay">
+        <div id="login-box">
+            <h2>General Information</h2>
+
+            <p class="consent-text">
+                You are invited to participate in a study to evaluate a course recommendation system and the
+                associated explanations.
+                Participation is voluntary, and you may withdraw at any time. Your responses are anonymous and used
+                only for research purposes.
+            </p>
+
+            <form id="participant-form" onsubmit="event.preventDefault(); validateLogin();">
+                <div class="form-grid">
+
+                    <!-- Hidden auto-generated User ID -->
+                    <input id="userId" type="hidden" />
+
+                    <!-- Age -->
+                    <div class="form-field">
+                        <label for="age">Age <span class="req">*</span></label>
+                        <input id="age" type="number" min="10" max="120" required />
+                    </div>
+
+                    <!-- Gender -->
+                    <div class="form-field">
+                        <label>Gender <span class="req">*</span></label>
+                        <div class="radio-group">
+                            <label class="radioOption">
+                                <input type="radio" name="gender" value="Female" required /> Female
+                            </label>
+                            <label class="radioOption">
+                                <input type="radio" name="gender" value="Male" required /> Male
+                            </label>
+                            <label class="radioOption">
+                                <input type="radio" name="gender" value="Prefer not to say" required /> Prefer not to say
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Education level -->
+                    <div class="form-field">
+                        <label for="educationLevel">Education level <span class="req">*</span></label>
+                        <select id="educationLevel" required>
+                            <option value="">-- Select --</option>
+                            <option>High school</option>
+                            <option>Bachelor</option>
+                            <option>Master</option>
+                            <option>PhD</option>
+                            <option>Other</option>
+                        </select>
+                        <input id="educationOther" class="hidden" type="text" placeholder="Please specify" />
+                    </div>
+
+                    <!-- Field of study / work -->
+                    <div class="form-field">
+                        <label for="fieldStudy">Field of study / work <span class="req">*</span></label>
+                        <input id="fieldStudy" type="text" placeholder="e.g., Computer Science" required />
+                    </div>
+
+                    <!-- Used recommendation system -->
+                    <div class="form-field">
+                        <label>Have you ever used a course recommendation system? <span class="req">*</span></label>
+                        <div class="radio-group">
+                            <label class="radioOption">
+                                <input type="radio" name="usedReco" value="Yes" required /> Yes
+                            </label>
+                            <label class="radioOption">
+                                <input type="radio" name="usedReco" value="No" required /> No
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Frequency of e-learning platform use -->
+                    <div class="form-field">
+                        <label for="frequency">Frequency of e-learning platform use <span class="req">*</span></label>
+                        <select id="frequency" required>
+                            <option value="">-- Select --</option>
+                            <option>Rarely</option>
+                            <option>Sometimes</option>
+                            <option>Often</option>
+                            <option>Very often</option>
+                        </select>
+                    </div>
+                </div>
+
+                <p class="consent-note">
+                    We will show you a recommended course along with an explanation (in the form of knowledge graph paths).
+                    Please read the recommendation and explanation carefully and then answer the questions below
+                    based on what you saw.
+                </p>
+
+                <button class="button" type="submit">Start</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- JavaScript for auto-generating User ID -->
+    <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Retrieve last assigned user number from localStorage
+        let lastNum = localStorage.getItem("lastUserNum") || 0;
+        lastNum = parseInt(lastNum) + 1;
+
+        // Stop if beyond 1000 participants
+        if (lastNum > 1000) {
+            alert("The maximum number of participants (1000) has been reached. Please contact the researcher.");
+            document.querySelector("#participant-form button").disabled = true;
+            return;
+        }
+
+        // Save new value for next participant
+        localStorage.setItem("lastUserNum", lastNum);
+
+        // Format user ID as user_X.0
+        const generatedId = "user_" + lastNum + ".0";
+
+        // Assign to hidden input
+        document.getElementById("userId").value = generatedId;
+
+        console.log("Generated User ID:", generatedId); // for debugging
+    });
+    </script>
+
+
+        <!-- Zone de contenu principale -->
+        <div class="extracted-style-6" id="content-area">
+            <!-- Colonne centrale : graphe et contrôles -->
+            <div class="extracted-style-7" id="center-panel">
+                <div id="affichage-cours"></div>
+                
+                <!-- Container pour graphe et questions côte à côte -->
+                <div id="graph-questions-container">
+
+                    <!-- Section graphe -->
+                    <div id="graph-section">
+
+                        <!-- Path navigation header -->
+                        <div id="path-header">
+                            <button class="navigation" id="buttonPrecedent">⬅️ Previous Path</button>
+                            <button class="button" id="resetView"
+                                title="Click here to recenter the graph and adjust the zoom">
+                                Refocus the path
+                            </button>
+                            <div id="path-indicator">Path 1 / 3</div>
+                            <button class="button" id="resetPath"
+                                title="Click here to come back to the initial path explanation">
+                                Reset Path
+                            </button>
+                            <button class="navigation" id="buttonSuivant">Next Path ➡️</button>
+                        </div>
+
+                        <!-- Graphe -->
+                        <div id="graphs-container">
+                            <div id="graph-wrapper">
+                                <div class="g" id="graph"></div>
+                            </div>
+                        </div>
+
+                        <!-- Graph controls (NO path navigation here) -->
+
+
+                    </div>
+
+                    <!-- Section questions -->
+                    <div id="questions-section">
+                        <div id="separateurChemin"></div>
+                        <div id="formulaire-questions"></div>
+                    </div>
+
+                </div>
+
+                <!-- Popup hover node-->
+                <div class="extracted-style-9" id="tooltip">
+                </div>
+                <!-- Espace pour les questions générales -->
+                <div id="separateurGeneral"></div>
+                <div id="questionsGenerales"></div>
+            </div>
+            <!--  Colonne de droite : explication + légende -->
+            <div class="extracted-style-10" id="right-panel">
+                <div class="panel-resizer" id="panel-resizer"></div>
+                <!-- Explication textuelle -->
+                <h3>Explanation</h3>
+                <p id="Explication"></p>
+                <!-- Legende des graphes -->
+                <h4>Legend</h4>
+                <ul class="extracted-style-11">
+                    <li><span class="extracted-style-200"></span>
+                        User</li>
+                    <li><span class="extracted-style-12"></span>
+                        Topic</li>
+                    <li><span class="extracted-style-13"></span>
+                        Recommended course</li>
+                    <li><span class="extracted-style-14"></span>
+                        Course</li>
+                    <li><span class="extracted-style-15"></span>
+                        Type</li>
+                    <li>
+                        <div class="extracted-style-16">
+                            <div id="legendLiteral">
+                            </div>
+                            <span>Literal</span>
+                        </div>
+                    </li>
+                </ul>
+                <!-- Diagramme top 5 attributs sémantiques -->
+                <h4>Top 5 Semantic Attributes</h4>
+                <p>This bar chart shows what percentage of the user's high interest courses shares the same semantic
+                    attributes as the recommended course. This chart only shows the top 5, non-zero percentages.</p>
+                <div id="messageTop5"></div>
+                <canvas height="200" id="top5chart" width="260"></canvas>
+            </div>
+        </div>
+    </div>
+    <!-- Loader -->
+    <div id="loader" class="loader-overlay" style="display: none;">
+        <div class="spinner"></div>
+    </div>
+    <!-- App script -->
+    <script src="app.js"></script>
+</body>
+
+</html>
